@@ -721,10 +721,27 @@
                             type: 'imp'
                         };
                         
-                        const impGeom = new THREE.CapsuleGeometry(0.4, 0.8, 4, 8);
+                        const impGroup = new THREE.Group();
                         const impMat = new THREE.MeshStandardMaterial({ color: 0x884422 });
-                        enemy.mesh = new THREE.Mesh(impGeom, impMat);
-                        enemy.mesh.castShadow = true;
+                        
+                        const impBodyGeom = new THREE.CylinderGeometry(0.4, 0.4, 0.8, 8);
+                        const impBody = new THREE.Mesh(impBodyGeom, impMat);
+                        impBody.castShadow = true;
+                        impGroup.add(impBody);
+                        
+                        const impTopGeom = new THREE.SphereGeometry(0.4, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+                        const impTop = new THREE.Mesh(impTopGeom, impMat);
+                        impTop.position.y = 0.4;
+                        impTop.castShadow = true;
+                        impGroup.add(impTop);
+                        
+                        const impBottomGeom = new THREE.SphereGeometry(0.4, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+                        const impBottom = new THREE.Mesh(impBottomGeom, impMat);
+                        impBottom.position.y = -0.4;
+                        impBottom.castShadow = true;
+                        impGroup.add(impBottom);
+                        
+                        enemy.mesh = impGroup;
                         break;
                         
                     case 'wraith':
@@ -765,22 +782,39 @@
                             type: 'demon'
                         };
                         
-                        const demonGeom = new THREE.CapsuleGeometry(0.6, 1, 4, 8);
+                        const demonGroup = new THREE.Group();
                         const demonMat = new THREE.MeshStandardMaterial({ color: 0x661111 });
-                        enemy.mesh = new THREE.Mesh(demonGeom, demonMat);
-                        enemy.mesh.castShadow = true;
+                        
+                        const demonBodyGeom = new THREE.CylinderGeometry(0.6, 0.6, 1, 8);
+                        const demonBody = new THREE.Mesh(demonBodyGeom, demonMat);
+                        demonBody.castShadow = true;
+                        demonGroup.add(demonBody);
+                        
+                        const demonTopGeom = new THREE.SphereGeometry(0.6, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+                        const demonTop = new THREE.Mesh(demonTopGeom, demonMat);
+                        demonTop.position.y = 0.5;
+                        demonTop.castShadow = true;
+                        demonGroup.add(demonTop);
+                        
+                        const demonBottomGeom = new THREE.SphereGeometry(0.6, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+                        const demonBottom = new THREE.Mesh(demonBottomGeom, demonMat);
+                        demonBottom.position.y = -0.5;
+                        demonBottom.castShadow = true;
+                        demonGroup.add(demonBottom);
                         
                         const hornGeom = new THREE.ConeGeometry(0.15, 0.5, 6);
                         const hornMat = new THREE.MeshStandardMaterial({ color: 0x331100 });
                         const leftHorn = new THREE.Mesh(hornGeom, hornMat);
-                        leftHorn.position.set(-0.3, 1.5, 0);
+                        leftHorn.position.set(-0.3, 1.3, 0);
                         leftHorn.rotation.z = 0.3;
-                        enemy.mesh.add(leftHorn);
+                        demonGroup.add(leftHorn);
                         
                         const rightHorn = leftHorn.clone();
-                        rightHorn.position.set(0.3, 1.5, 0);
+                        rightHorn.position.set(0.3, 1.3, 0);
                         rightHorn.rotation.z = -0.3;
-                        enemy.mesh.add(rightHorn);
+                        demonGroup.add(rightHorn);
+                        
+                        enemy.mesh = demonGroup;
                 }
                 
                 enemy.position = new THREE.Vector3();

@@ -850,22 +850,33 @@
                     dir.applyEuler(euler).normalize();
                     
                     const raycaster = new THREE.Raycaster(this.player.position.clone(), dir, 0, 100);
-                    const hitResults = [];
+                    
+                    const enemyMeshes = [];
+                    const meshToEnemy = new Map();
                     
                     this.enemies.forEach(enemy => {
-                        const box = new THREE.Box3().setFromObject(enemy.mesh);
-                        const hit = raycaster.intersectBox(box);
-                        if (hit) {
-                            hitResults.push({ enemy, distance: hit.distance });
+                        if (enemy.mesh instanceof THREE.Group) {
+                            enemy.mesh.traverse(child => {
+                                if (child instanceof THREE.Mesh) {
+                                    enemyMeshes.push(child);
+                                    meshToEnemy.set(child, enemy);
+                                }
+                            });
+                        } else {
+                            enemyMeshes.push(enemy.mesh);
+                            meshToEnemy.set(enemy.mesh, enemy);
                         }
                     });
                     
-                    hitResults.sort((a, b) => a.distance - b.distance);
+                    const intersects = raycaster.intersectObjects(enemyMeshes, false);
                     
-                    if (hitResults.length > 0) {
-                        const hit = hitResults[0];
-                        this.damageEnemy(hit.enemy, this.currentWeapon.damage);
-                        this.createHitEffect(hit.enemy.position.clone());
+                    if (intersects.length > 0) {
+                        const hit = intersects[0];
+                        const hitEnemy = meshToEnemy.get(hit.object);
+                        if (hitEnemy) {
+                            this.damageEnemy(hitEnemy, this.currentWeapon.damage);
+                            this.createHitEffect(hit.point);
+                        }
                     }
                     
                     this.createMuzzleFlash();

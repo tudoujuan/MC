@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>魔潮 - 第一人称射击生存</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: #0a0a0a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            cursor: none;
+        }
+        
+        #gameCanvas {
+            display: block;
+        }
+        
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 50, 50, 0.9);
+            box-shadow: 0 0 10px rgba(255, 50, 50, 0.5);
+        }
+        
+        #crosshair::before {
+            width: 20px;
+            height: 2px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        #crosshair::after {
+            width: 2px;
+            height: 20px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        #hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        #healthBar {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            width: 250px;
+            height: 25px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #8b0000;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        #healthFill {
+            height: 100%;
+            background: linear-gradient(90deg, #8b0000, #ff0000);
+            transition: width 0.3s;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+        }
+        
+        #healthText {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+            font-size: 14px;
+        }
+        
+        #weaponInfo {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            text-align: right;
+            color: #ff4444;
+            text-shadow: 2px 2px 4px #000;
+        }
+        
+        #weaponName {
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+        
+        #ammoCount {
+            font-size: 48px;
+            font-weight: bold;
+            color: #fff;
+        }
+        
+        #waveInfo {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            color: #ff4444;
+            text-shadow: 2px 2px 4px #000;
+        }
+        
+        #waveNumber {
+            font-size: 36px;
+            font-weight: bold;
+            letter-spacing: 3px;
+        }
+        
+        #enemyCount {
+            font-size: 18px;
+            margin-top: 5px;
+        }
+        
+        #score {
+            position: fixed;
+            top: 20px;
+            right: 30px;
+            text-align: right;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px #000;
+        }
+        
+        #scoreValue {
+            font-size: 28px;
+            font-weight: bold;
+        }
+        
+        #startScreen, #gameOverScreen, #upgradeScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(10, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            pointer-events: auto;
+        }
+        
+        #gameOverScreen, #upgradeScreen {
+            display: none;
+        }
+        
+        .title {
+            font-size: 72px;
+            font-weight: bold;
+            color: #ff0000;
+            text-shadow: 0 0 30px #ff0000, 0 0 60px #8b0000;
+            letter-spacing: 10px;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { text-shadow: 0 0 30px #ff0000, 0 0 60px #8b0000; }
+            50% { text-shadow: 0 0 50px #ff0000, 0 0 100px #ff0000; }
+        }
+        
+        .subtitle {
+            font-size: 18px;
+            color: #888;
+            margin-bottom: 40px;
+            letter-spacing: 3px;
+        }
+        
+        .controls {
+            color: #666;
+            text-align: center;
+            line-height: 2;
+            margin-bottom: 40px;
+        }
+        
+        .controls span {
+            color: #ff4444;
+            font-weight: bold;
+        }
+        
+        .btn {
+            padding: 15px 50px;
+            font-size: 20px;
+            background: linear-gradient(180deg, #8b0000, #5a0000);
+            border: 2px solid #ff0000;
+            color: #fff;
+            cursor: pointer;
+            letter-spacing: 3px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+        
+        .btn:hover {
+            background: linear-gradient(180deg, #a00000, #7a0000);
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.5);
+            transform: scale(1.05);
+        }
+        
+        .upgrade-options {
+            display: flex;
+            gap: 30px;
+            margin-top: 30px;
+        }
+        
+        .upgrade-card {
+            background: rgba(50, 0, 0, 0.8);
+            border: 2px solid #8b0000;
+            padding: 25px;
+            width: 200px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        
+        .upgrade-card:hover {
+            border-color: #ff0000;
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.3);
+            transform: translateY(-10px);
+        }
+        
+        .upgrade-name {
+            color: #ff4444;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .upgrade-desc {
+            color: #888;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        #damageIndicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 40%, rgba(139, 0, 0, 0) 100%);
+            opacity: 0;
+            transition: opacity 0.1s;
+            z-index: 60;
+        }
+        
+        #interactHint {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffd700;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px #000;
+            display: none;
+            pointer-events: none;
+            z-index: 70;
+        }
+        
+        #finalScore {
+            font-size: 36px;
+            color: #ffd700;
+            margin: 20px 0;
+        }
+        
+        #finalWave {
+            font-size: 24px;
+            color: #ff4444;
+            margin-bottom: 30px;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="startScreen">
+        <div class="title">魔潮</div>
+        <div class="subtitle">第一人称射击生存</div>
+        <div class="controls">
+            <p><span>WASD</span> - 移动</p>
+            <p><span>鼠标</span> - 瞄准</p>
+            <p><span>左键</span> - 射击</p>
+            <p><span>E</span> - 互动/拾取</p>
+            <p><span>F</span> - 开始下一波</p>
+        </div>
+        <button class="btn" id="startBtn">点击开始游戏</button>
+    </div>
+    
+    <div id="gameOverScreen">
+        <div class="title">游戏结束</div>
+        <div id="finalScore">得分: 0</div>
+        <div id="finalWave">存活波次: 0</div>
+        <button class="btn" id="restartBtn">再来一次</button>
+    </div>
+    
+    <div id="upgradeScreen">
+        <div class="title" style="font-size: 48px;">波次完成</div>
+        <div class="subtitle">选择一项升级</div>
+        <div class="upgrade-options" id="upgradeOptions"></div>
+    </div>
+    
+    <div id="crosshair"></div>
+    
+    <div id="hud">
+        <div id="waveInfo">
+            <div id="waveNumber">波次 0</div>
+            <div id="enemyCount">剩余敌人: 0</div>
+        </div>
+        
+        <div id="score">
+            <div style="font-size: 14px; color: #888;">得分</div>
+            <div id="scoreValue">0</div>
+        </div>
+        
+        <div id="healthBar">
+            <div id="healthFill" style="width: 100%;"></div>
+            <div id="healthText">100 / 100</div>
+        </div>
+        
+        <div id="weaponInfo">
+            <div id="weaponName">手枪</div>
+            <div id="ammoCount">12 / 12</div>
+            <div style="font-size: 14px; color: #666;">R - 换弹</div>
+        </div>
+    </div>
+    
+    <div id="damageIndicator"></div>
+    <div id="interactHint">[E] 拾取</div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        class DemonSurvival {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.clock = new THREE.Clock();
+                
+                this.gameStarted = false;
+                this.gamePaused = false;
+                this.gameOver = false;
+                
+                this.player = {
+                    position: new THREE.Vector3(0, 1.6, 0),
+                    velocity: new THREE.Vector3(0, 0, 0),
+                    rotation: new THREE.Euler(0, 0, 0),
+                    health: 100,
+                    maxHealth: 100,
+                    speed: 8,
+                    score: 0
+                };
+                
+                this.weapons = [
+                    { name: '手枪', damage: 25, fireRate: 0.3, ammo: 12, maxAmmo: 12, reloadTime: 1.5, spread: 0.02 },
+                    { name: '霰弹枪', damage: 15, fireRate: 0.8, ammo: 6, maxAmmo: 6, reloadTime: 2.5, spread: 0.15, pellets: 5 },
+                    { name: '冲锋枪', damage: 12, fireRate: 0.1, ammo: 30, maxAmmo: 30, reloadTime: 2, spread: 0.05 },
+                    { name: '步枪', damage: 40, fireRate: 0.5, ammo: 8, maxAmmo: 8, reloadTime: 2, spread: 0.01 }
+                ];
+                
+                this.currentWeapon = null;
+                this.lastShotTime = 0;
+                this.isReloading = false;
+                this.reloadStartTime = 0;
+                
+                this.enemies = [];
+                this.enemyPool = [];
+                this.projectiles = [];
+                this.particles = [];
+                this.pickups = [];
+                
+                this.wave = 0;
+                this.waveActive = false;
+                this.enemiesRemaining = 0;
+                this.waveGap = false;
+                
+                this.keys = {};
+                this.mouse = { x: 0, y: 0, locked: false };
+                
+                this.sceneSize = 40;
+                
+                this.upgrades = [
+                    { name: '生命恢复', desc: '恢复50点生命值', apply: () => { this.player.health = Math.min(this.player.maxHealth, this.player.health + 50); } },
+                    { name: '最大生命', desc: '最大生命值+25', apply: () => { this.player.maxHealth += 25; this.player.health += 25; } },
+                    { name: '移速提升', desc: '移动速度+15%', apply: () => { this.player.speed *= 1.15; } },
+                    { name: '伤害提升', desc: '武器伤害+20%', apply: () => { this.weapons.forEach(w => w.damage *= 1.2); } },
+                    { name: '射速提升', desc: '射击速度+15%', apply: () => { this.weapons.forEach(w => w.fireRate *= 0.85); } },
+                    { name: '弹匣扩容', desc: '所有武器弹药+50%', apply: () => { this.weapons.forEach(w => { w.maxAmmo = Math.ceil(w.maxAmmo * 1.5); w.ammo = w.maxAmmo; }); } }
+                ];
+                
+                this.init();
+            }
+            
+            init() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x0a0505);
+                this.scene.fog = new THREE.FogExp2(0x0a0505, 0.03);
+                
+                this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                this.camera.position.copy(this.player.position);
+                
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                document.body.appendChild(this.renderer.domElement);
+                
+                this.setupLights();
+                this.createEnvironment();
+                this.bindEvents();
+                
+                this.animate();
+            }
+            
+            setupLights() {
+                const ambientLight = new THREE.AmbientLight(0x221111, 0.5);
+                this.scene.add(ambientLight);
+                
+                const playerLight = new THREE.PointLight(0xff4400, 1, 15);
+                playerLight.position.set(0, 2, 0);
+                playerLight.castShadow = true;
+                this.scene.add(playerLight);
+                this.playerLight = playerLight;
+                
+                const torches = [
+                    { x: -18, z: -18 }, { x: 18, z: -18 },
+                    { x: -18, z: 18 }, { x: 18, z: 18 },
+                    { x: 0, z: -18 }, { x: 0, z: 18 },
+                    { x: -18, z: 0 }, { x: 18, z: 0 }
+                ];
+                
+                torches.forEach(pos => {
+                    const torchLight = new THREE.PointLight(0xff6600, 0.8, 10);
+                    torchLight.position.set(pos.x, 3, pos.z);
+                    this.scene.add(torchLight);
+                    
+                    const torchGeom = new THREE.CylinderGeometry(0.1, 0.15, 0.8);
+                    const torchMat = new THREE.MeshStandardMaterial({ color: 0x332211 });
+                    const torch = new THREE.Mesh(torchGeom, torchMat);
+                    torch.position.set(pos.x, 3.5, pos.z);
+                    this.scene.add(torch);
+                });
+            }
+            
+            createEnvironment() {
+                const floorGeom = new THREE.PlaneGeometry(this.sceneSize * 2, this.sceneSize * 2);
+                const floorMat = new THREE.MeshStandardMaterial({ 
+                    color: 0x1a1210,
+                    roughness: 0.9,
+                    metalness: 0.1
+                });
+                const floor = new THREE.Mesh(floorGeom, floorMat);
+                floor.rotation.x = -Math.PI / 2;
+                floor.receiveShadow = true;
+                this.scene.add(floor);
+                
+                const wallMat = new THREE.MeshStandardMaterial({ 
+                    color: 0x2a1a15,
+                    roughness: 0.8,
+                    metalness: 0.2
+                });
+                
+                const wallHeight = 8;
+                const wallThickness = 2;
+                const halfSize = this.sceneSize;
+                
+                const backWall = new THREE.Mesh(
+                    new THREE.BoxGeometry(halfSize * 2, wallHeight, wallThickness),
+                    wallMat
+                );
+                backWall.position.set(0, wallHeight / 2, -halfSize);
+                backWall.castShadow = true;
+                backWall.receiveShadow = true;
+                this.scene.add(backWall);
+                
+                const frontWall = backWall.clone();
+                frontWall.position.set(0, wallHeight / 2, halfSize);
+                this.scene.add(frontWall);
+                
+                const leftWall = new THREE.Mesh(
+                    new THREE.BoxGeometry(wallThickness, wallHeight, halfSize * 2),
+                    wallMat
+                );
+                leftWall.position.set(-halfSize, wallHeight / 2, 0);
+                leftWall.castShadow = true;
+                leftWall.receiveShadow = true;
+                this.scene.add(leftWall);
+                
+                const rightWall = leftWall.clone();
+                rightWall.position.set(halfSize, wallHeight / 2, 0);
+                this.scene.add(rightWall);
+                
+                this.createDecorations();
+            }
+            
+            createDecorations() {
+                const pillarGeom = new THREE.CylinderGeometry(0.8, 1, 6);
+                const pillarMat = new THREE.MeshStandardMaterial({ color: 0x332211 });
+                
+                const pillarPositions = [
+                    { x: -10, z: -10 }, { x: 10, z: -10 },
+                    { x: -10, z: 10 }, { x: 10, z: 10 }
+                ];
+                
+                pillarPositions.forEach(pos => {
+                    const pillar = new THREE.Mesh(pillarGeom, pillarMat);
+                    pillar.position.set(pos.x, 3, pos.z);
+                    pillar.castShadow = true;
+                    pillar.receiveShadow = true;
+                    this.scene.add(pillar);
+                });
+                
+                const skullGeom = new THREE.SphereGeometry(0.4, 8, 6);
+                const skullMat = new THREE.MeshStandardMaterial({ color: 0x888877 });
+                
+                for (let i = 0; i < 15; i++) {
+                    const skull = new THREE.Mesh(skullGeom, skullMat);
+                    skull.position.set(
+                        (Math.random() - 0.5) * 70,
+                        0.4,
+                        (Math.random() - 0.5) * 70
+                    );
+                    skull.rotation.y = Math.random() * Math.PI * 2;
+                    this.scene.add(skull);
+                }
+            }
+            
+            bindEvents() {
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    
+                    if (e.key.toLowerCase() === 'f' && this.gameStarted && !this.gameOver && !this.waveActive && !this.waveGap) {
+                        this.startWave();
+                    }
+                    
+                    if (e.key.toLowerCase() === 'e' && this.gameStarted && !this.gameOver) {
+                        this.tryPickup();
+                    }
+                    
+                    if (e.key.toLowerCase() === 'r' && this.gameStarted && !this.gameOver && !this.isReloading) {
+                        this.reload();
+                    }
+                });
+                
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+                
+                window.addEventListener('mousemove', (e) => {
+                    if (this.mouse.locked) {
+                        this.player.rotation.y -= e.movementX * 0.002;
+                        this.player.rotation.x -= e.movementY * 0.002;
+                        this.player.rotation.x = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, this.player.rotation.x));
+                    }
+                });
+                
+                window.addEventListener('mousedown', (e) => {
+                    if (e.button === 0 && this.mouse.locked && this.gameStarted && !this.gameOver) {
+                        this.shoot();
+                    }
+                });
+                
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+                
+                document.addEventListener('pointerlockchange', () => {
+                    this.mouse.locked = document.pointerLockElement === this.renderer.domElement;
+                });
+                
+                document.getElementById('startBtn').addEventListener('click', () => {
+                    this.startGame();
+                });
+                
+                document.getElementById('restartBtn').addEventListener('click', () => {
+                    this.restartGame();
+                });
+            }
+            
+            startGame() {
+                document.getElementById('startScreen').classList.add('hidden');
+                this.renderer.domElement.requestPointerLock();
+                
+                this.currentWeapon = this.weapons[Math.floor(Math.random() * this.weapons.length)];
+                this.currentWeapon.ammo = this.currentWeapon.maxAmmo;
+                
+                this.gameStarted = true;
+                this.updateHUD();
+                
+                setTimeout(() => {
+                    this.showInteractHint('按 F 开始第一波');
+                }, 500);
+            }
+            
+            restartGame() {
+                this.player.health = 100;
+                this.player.maxHealth = 100;
+                this.player.speed = 8;
+                this.player.score = 0;
+                this.player.position.set(0, 1.6, 0);
+                
+                this.enemies.forEach(e => {
+                    if (e.mesh) this.scene.remove(e.mesh);
+                });
+                this.enemies = [];
+                
+                this.projectiles.forEach(p => {
+                    if (p.mesh) this.scene.remove(p.mesh);
+                });
+                this.projectiles = [];
+                
+                this.pickups.forEach(p => {
+                    if (p.mesh) this.scene.remove(p.mesh);
+                });
+                this.pickups = [];
+                
+                this.weapons = [
+                    { name: '手枪', damage: 25, fireRate: 0.3, ammo: 12, maxAmmo: 12, reloadTime: 1.5, spread: 0.02 },
+                    { name: '霰弹枪', damage: 15, fireRate: 0.8, ammo: 6, maxAmmo: 6, reloadTime: 2.5, spread: 0.15, pellets: 5 },
+                    { name: '冲锋枪', damage: 12, fireRate: 0.1, ammo: 30, maxAmmo: 30, reloadTime: 2, spread: 0.05 },
+                    { name: '步枪', damage: 40, fireRate: 0.5, ammo: 8, maxAmmo: 8, reloadTime: 2, spread: 0.01 }
+                ];
+                
+                this.wave = 0;
+                this.waveActive = false;
+                this.enemiesRemaining = 0;
+                this.waveGap = false;
+                this.gameOver = false;
+                this.isReloading = false;
+                
+                document.getElementById('gameOverScreen').style.display = 'none';
+                this.renderer.domElement.requestPointerLock();
+                
+                this.currentWeapon = this.weapons[Math.floor(Math.random() * this.weapons.length)];
+                this.currentWeapon.ammo = this.currentWeapon.maxAmmo;
+                
+                this.updateHUD();
+                this.showInteractHint('按 F 开始第一波');
+            }
+            
+            startWave() {
+                this.wave++;
+                this.waveActive = true;
+                this.hideInteractHint();
+                
+                const baseEnemies = 3 + this.wave * 2;
+                this.enemiesRemaining = baseEnemies;
+                
+                for (let i = 0; i < baseEnemies; i++) {
+                    setTimeout(() => {
+                        if (!this.gameOver) {
+                            this.spawnEnemy();
+                        }
+                    }, i * 800);
+                }
+                
+                this.updateHUD();
+            }
+            
+            spawnEnemy() {
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 25 + Math.random() * 10;
+                const x = Math.cos(angle) * distance;
+                const z = Math.sin(angle) * distance;
+                
+                const types = ['demon', 'imp', 'wraith'];
+                const type = types[Math.floor(Math.random() * Math.min(types.length, 1 + Math.floor(this.wave / 3)))];
+                
+                const enemy = this.createEnemy(type);
+                enemy.position.set(x, enemy.height / 2, z);
+                enemy.type = type;
+                
+                this.enemies.push(enemy);
+                this.scene.add(enemy.mesh);
+            }
+            
+            createEnemy(type) {
+                let enemy;
+                
+                switch (type) {
+                    case 'imp':
+                        enemy = {
+                            height: 1.5,
+                            speed: 6 + this.wave * 0.3,
+                            health: 30 + this.wave * 5,
+                            maxHealth: 30 + this.wave * 5,
+                            damage: 8 + this.wave,
+                            attackRange: 2,
+                            attackCooldown: 1,
+                            lastAttack: 0,
+                            scoreValue: 50,
+                            type: 'imp'
+                        };
+                        
+                        const impGeom = new THREE.CapsuleGeometry(0.4, 0.8, 4, 8);
+                        const impMat = new THREE.MeshStandardMaterial({ color: 0x884422 });
+                        enemy.mesh = new THREE.Mesh(impGeom, impMat);
+                        enemy.mesh.castShadow = true;
+                        break;
+                        
+                    case 'wraith':
+                        enemy = {
+                            height: 2.5,
+                            speed: 4 + this.wave * 0.2,
+                            health: 80 + this.wave * 10,
+                            maxHealth: 80 + this.wave * 10,
+                            damage: 20 + this.wave * 2,
+                            attackRange: 3,
+                            attackCooldown: 2,
+                            lastAttack: 0,
+                            scoreValue: 150,
+                            type: 'wraith',
+                            phase: 0
+                        };
+                        
+                        const wraithGeom = new THREE.ConeGeometry(0.8, 2.5, 6);
+                        const wraithMat = new THREE.MeshStandardMaterial({ 
+                            color: 0x440066,
+                            transparent: true,
+                            opacity: 0.7
+                        });
+                        enemy.mesh = new THREE.Mesh(wraithGeom, wraithMat);
+                        break;
+                        
+                    default:
+                        enemy = {
+                            height: 2,
+                            speed: 4 + this.wave * 0.2,
+                            health: 50 + this.wave * 8,
+                            maxHealth: 50 + this.wave * 8,
+                            damage: 15 + this.wave * 1.5,
+                            attackRange: 2.5,
+                            attackCooldown: 1.5,
+                            lastAttack: 0,
+                            scoreValue: 100,
+                            type: 'demon'
+                        };
+                        
+                        const demonGeom = new THREE.CapsuleGeometry(0.6, 1, 4, 8);
+                        const demonMat = new THREE.MeshStandardMaterial({ color: 0x661111 });
+                        enemy.mesh = new THREE.Mesh(demonGeom, demonMat);
+                        enemy.mesh.castShadow = true;
+                        
+                        const hornGeom = new THREE.ConeGeometry(0.15, 0.5, 6);
+                        const hornMat = new THREE.MeshStandardMaterial({ color: 0x331100 });
+                        const leftHorn = new THREE.Mesh(hornGeom, hornMat);
+                        leftHorn.position.set(-0.3, 1.5, 0);
+                        leftHorn.rotation.z = 0.3;
+                        enemy.mesh.add(leftHorn);
+                        
+                        const rightHorn = leftHorn.clone();
+                        rightHorn.position.set(0.3, 1.5, 0);
+                        rightHorn.rotation.z = -0.3;
+                        enemy.mesh.add(rightHorn);
+                }
+                
+                enemy.position = new THREE.Vector3();
+                enemy.velocity = new THREE.Vector3();
+                
+                return enemy;
+            }
+            
+            shoot() {
+                const now = this.clock.elapsedTime;
+                
+                if (this.isReloading) return;
+                if (now - this.lastShotTime < this.currentWeapon.fireRate) return;
+                if (this.currentWeapon.ammo <= 0) {
+                    this.reload();
+                    return;
+                }
+                
+                this.lastShotTime = now;
+                this.currentWeapon.ammo--;
+                
+                const pellets = this.currentWeapon.pellets || 1;
+                
+                for (let i = 0; i < pellets; i++) {
+                    const spread = this.currentWeapon.spread;
+                    const dir = new THREE.Vector3(
+                        (Math.random() - 0.5) * spread,
+                        (Math.random() - 0.5) * spread,
+                        -1
+                    );
+                    
+                    const euler = new THREE.Euler(this.player.rotation.x, this.player.rotation.y, 0, 'YXZ');
+                    dir.applyEuler(euler).normalize();
+                    
+                    const raycaster = new THREE.Raycaster(this.player.position.clone(), dir, 0, 100);
+                    const hitResults = [];
+                    
+                    this.enemies.forEach(enemy => {
+                        const box = new THREE.Box3().setFromObject(enemy.mesh);
+                        const hit = raycaster.intersectBox(box);
+                        if (hit) {
+                            hitResults.push({ enemy, distance: hit.distance });
+                        }
+                    });
+                    
+                    hitResults.sort((a, b) => a.distance - b.distance);
+                    
+                    if (hitResults.length > 0) {
+                        const hit = hitResults[0];
+                        this.damageEnemy(hit.enemy, this.currentWeapon.damage);
+                        this.createHitEffect(hit.enemy.position.clone());
+                    }
+                    
+                    this.createMuzzleFlash();
+                }
+                
+                this.updateHUD();
+            }
+            
+            damageEnemy(enemy, damage) {
+                enemy.health -= damage;
+                
+                if (enemy.health <= 0) {
+                    this.killEnemy(enemy);
+                }
+            }
+            
+            killEnemy(enemy) {
+                const index = this.enemies.indexOf(enemy);
+                if (index > -1) {
+                    this.enemies.splice(index, 1);
+                    this.scene.remove(enemy.mesh);
+                    
+                    this.player.score += enemy.scoreValue;
+                    this.enemiesRemaining--;
+                    
+                    this.createDeathEffect(enemy.position.clone(), enemy.type);
+                    
+                    if (Math.random() < 0.3) {
+                        this.spawnPickup(enemy.position.clone());
+                    }
+                    
+                    if (this.enemiesRemaining <= 0 && this.waveActive) {
+                        this.completeWave();
+                    }
+                    
+                    this.updateHUD();
+                }
+            }
+            
+            completeWave() {
+                this.waveActive = false;
+                this.waveGap = true;
+                
+                setTimeout(() => {
+                    this.showUpgradeScreen();
+                }, 1000);
+            }
+            
+            showUpgradeScreen() {
+                const screen = document.getElementById('upgradeScreen');
+                const options = document.getElementById('upgradeOptions');
+                options.innerHTML = '';
+                
+                const availableUpgrades = [...this.upgrades];
+                const selectedUpgrades = [];
+                
+                for (let i = 0; i < 3 && availableUpgrades.length > 0; i++) {
+                    const idx = Math.floor(Math.random() * availableUpgrades.length);
+                    selectedUpgrades.push(availableUpgrades.splice(idx, 1)[0]);
+                }
+                
+                selectedUpgrades.forEach(upgrade => {
+                    const card = document.createElement('div');
+                    card.className = 'upgrade-card';
+                    card.innerHTML = `
+                        <div class="upgrade-name">${upgrade.name}</div>
+                        <div class="upgrade-desc">${upgrade.desc}</div>
+                    `;
+                    card.addEventListener('click', () => {
+                        upgrade.apply();
+                        this.hideUpgradeScreen();
+                    });
+                    options.appendChild(card);
+                });
+                
+                screen.style.display = 'flex';
+                document.exitPointerLock();
+            }
+            
+            hideUpgradeScreen() {
+                document.getElementById('upgradeScreen').style.display = 'none';
+                this.waveGap = false;
+                this.renderer.domElement.requestPointerLock();
+                this.updateHUD();
+                this.showInteractHint('按 F 开始下一波');
+            }
+            
+            spawnPickup(position) {
+                const types = ['health', 'ammo'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                
+                let color, value;
+                if (type === 'health') {
+                    color = 0x00ff00;
+                    value = 25;
+                } else {
+                    color = 0xffaa00;
+                    value = 'ammo';
+                }
+                
+                const geom = new THREE.OctahedronGeometry(0.4);
+                const mat = new THREE.MeshStandardMaterial({ 
+                    color,
+                    emissive: color,
+                    emissiveIntensity: 0.5
+                });
+                const mesh = new THREE.Mesh(geom, mat);
+                mesh.position.copy(position);
+                mesh.position.y = 0.8;
+                
+                this.scene.add(mesh);
+                this.pickups.push({
+                    mesh,
+                    type,
+                    value,
+                    rotation: 0,
+                    bobOffset: Math.random() * Math.PI * 2
+                });
+            }
+            
+            tryPickup() {
+                const playerPos = this.player.position;
+                
+                for (let i = this.pickups.length - 1; i >= 0; i--) {
+                    const pickup = this.pickups[i];
+                    const distance = playerPos.distanceTo(pickup.mesh.position);
+                    
+                    if (distance < 3) {
+                        this.collectPickup(pickup, i);
+                        return;
+                    }
+                }
+            }
+            
+            collectPickup(pickup, index) {
+                if (pickup.type === 'health') {
+                    this.player.health = Math.min(this.player.maxHealth, this.player.health + pickup.value);
+                } else {
+                    this.currentWeapon.ammo = this.currentWeapon.maxAmmo;
+                }
+                
+                this.scene.remove(pickup.mesh);
+                this.pickups.splice(index, 1);
+                this.updateHUD();
+            }
+            
+            reload() {
+                if (this.currentWeapon.ammo === this.currentWeapon.maxAmmo) return;
+                
+                this.isReloading = true;
+                this.reloadStartTime = this.clock.elapsedTime;
+                
+                setTimeout(() => {
+                    this.currentWeapon.ammo = this.currentWeapon.maxAmmo;
+                    this.isReloading = false;
+                    this.updateHUD();
+                }, this.currentWeapon.reloadTime * 1000);
+            }
+            
+            createMuzzleFlash() {
+                const flashGeom = new THREE.SphereGeometry(0.1, 8, 8);
+                const flashMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
+                const flash = new THREE.Mesh(flashGeom, flashMat);
+                
+                const dir = new THREE.Vector3(0, 0, -1);
+                const euler = new THREE.Euler(this.player.rotation.x, this.player.rotation.y, 0, 'YXZ');
+                dir.applyEuler(euler);
+                
+                flash.position.copy(this.player.position);
+                flash.position.add(dir.multiplyScalar(1.5));
+                flash.position.y += 0.2;
+                
+                this.scene.add(flash);
+                
+                setTimeout(() => {
+                    this.scene.remove(flash);
+                }, 50);
+            }
+            
+            createHitEffect(position) {
+                for (let i = 0; i < 5; i++) {
+                    const particle = {
+                        position: position.clone(),
+                        velocity: new THREE.Vector3(
+                            (Math.random() - 0.5) * 5,
+                            Math.random() * 3,
+                            (Math.random() - 0.5) * 5
+                        ),
+                        life: 1,
+                        mesh: new THREE.Mesh(
+                            new THREE.SphereGeometry(0.05),
+                            new THREE.MeshBasicMaterial({ color: 0xff0000 })
+                        )
+                    };
+                    particle.mesh.position.copy(particle.position);
+                    this.scene.add(particle.mesh);
+                    this.particles.push(particle);
+                }
+            }
+            
+            createDeathEffect(position, type) {
+                const color = type === 'wraith' ? 0x440066 : 0x661111;
+                
+                for (let i = 0; i < 15; i++) {
+                    const particle = {
+                        position: position.clone(),
+                        velocity: new THREE.Vector3(
+                            (Math.random() - 0.5) * 8,
+                            Math.random() * 5,
+                            (Math.random() - 0.5) * 8
+                        ),
+                        life: 1.5,
+                        mesh: new THREE.Mesh(
+                            new THREE.SphereGeometry(0.1),
+                            new THREE.MeshBasicMaterial({ color })
+                        )
+                    };
+                    particle.mesh.position.copy(particle.position);
+                    this.scene.add(particle.mesh);
+                    this.particles.push(particle);
+                }
+            }
+            
+            showDamageIndicator() {
+                const indicator = document.getElementById('damageIndicator');
+                indicator.style.opacity = '1';
+                setTimeout(() => {
+                    indicator.style.opacity = '0';
+                }, 200);
+            }
+            
+            showInteractHint(text) {
+                const hint = document.getElementById('interactHint');
+                hint.textContent = text;
+                hint.style.display = 'block';
+            }
+            
+            hideInteractHint() {
+                document.getElementById('interactHint').style.display = 'none';
+            }
+            
+            updateHUD() {
+                const healthPercent = (this.player.health / this.player.maxHealth) * 100;
+                document.getElementById('healthFill').style.width = healthPercent + '%';
+                document.getElementById('healthText').textContent = 
+                    `${Math.ceil(this.player.health)} / ${this.player.maxHealth}`;
+                
+                if (this.currentWeapon) {
+                    document.getElementById('weaponName').textContent = 
+                        this.isReloading ? '换弹中...' : this.currentWeapon.name;
+                    document.getElementById('ammoCount').textContent = 
+                        `${this.currentWeapon.ammo} / ${this.currentWeapon.maxAmmo}`;
+                }
+                
+                document.getElementById('waveNumber').textContent = `波次 ${this.wave}`;
+                document.getElementById('enemyCount').textContent = 
+                    this.waveActive ? `剩余敌人: ${this.enemiesRemaining}` : '准备就绪';
+                
+                document.getElementById('scoreValue').textContent = this.player.score;
+            }
+            
+            update(delta) {
+                if (!this.gameStarted || this.gameOver || this.waveGap) return;
+                
+                const moveDir = new THREE.Vector3();
+                
+                if (this.keys['w']) moveDir.z -= 1;
+                if (this.keys['s']) moveDir.z += 1;
+                if (this.keys['a']) moveDir.x -= 1;
+                if (this.keys['d']) moveDir.x += 1;
+                
+                if (moveDir.length() > 0) {
+                    moveDir.normalize();
+                    
+                    const angle = this.player.rotation.y;
+                    const cos = Math.cos(angle);
+                    const sin = Math.sin(angle);
+                    
+                    const newX = moveDir.x * cos - moveDir.z * sin;
+                    const newZ = moveDir.x * sin + moveDir.z * cos;
+                    
+                    this.player.position.x += newX * this.player.speed * delta;
+                    this.player.position.z += newZ * this.player.speed * delta;
+                    
+                    const boundary = this.sceneSize - 1;
+                    this.player.position.x = Math.max(-boundary, Math.min(boundary, this.player.position.x));
+                    this.player.position.z = Math.max(-boundary, Math.min(boundary, this.player.position.z));
+                }
+                
+                this.camera.position.copy(this.player.position);
+                this.camera.rotation.order = 'YXZ';
+                this.camera.rotation.y = this.player.rotation.y;
+                this.camera.rotation.x = this.player.rotation.x;
+                
+                if (this.playerLight) {
+                    this.playerLight.position.copy(this.player.position);
+                    this.playerLight.position.y += 0.5;
+                }
+                
+                this.updateEnemies(delta);
+                this.updateParticles(delta);
+                this.updatePickups(delta);
+                this.checkNearbyPickups();
+            }
+            
+            updateEnemies(delta) {
+                const now = this.clock.elapsedTime;
+                
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const enemy = this.enemies[i];
+                    
+                    const toPlayer = new THREE.Vector3()
+                        .subVectors(this.player.position, enemy.position);
+                    const distance = toPlayer.length();
+                    
+                    toPlayer.y = 0;
+                    toPlayer.normalize();
+                    
+                    if (distance > enemy.attackRange) {
+                        enemy.position.add(toPlayer.multiplyScalar(enemy.speed * delta));
+                    } else {
+                        if (now - enemy.lastAttack > enemy.attackCooldown) {
+                            this.damagePlayer(enemy.damage);
+                            enemy.lastAttack = now;
+                        }
+                    }
+                    
+                    enemy.mesh.position.copy(enemy.position);
+                    enemy.mesh.position.y = enemy.height / 2;
+                    
+                    enemy.mesh.lookAt(this.player.position.x, enemy.mesh.position.y, this.player.position.z);
+                    
+                    if (enemy.type === 'wraith') {
+                        enemy.phase += delta * 2;
+                        enemy.mesh.material.opacity = 0.5 + Math.sin(enemy.phase) * 0.2;
+                    }
+                }
+            }
+            
+            damagePlayer(damage) {
+                this.player.health -= damage;
+                this.showDamageIndicator();
+                
+                if (this.player.health <= 0) {
+                    this.player.health = 0;
+                    this.endGame();
+                }
+                
+                this.updateHUD();
+            }
+            
+            endGame() {
+                this.gameOver = true;
+                document.exitPointerLock();
+                
+                document.getElementById('finalScore').textContent = `得分: ${this.player.score}`;
+                document.getElementById('finalWave').textContent = `存活波次: ${this.wave}`;
+                document.getElementById('gameOverScreen').style.display = 'flex';
+            }
+            
+            updateParticles(delta) {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const particle = this.particles[i];
+                    
+                    particle.velocity.y -= 10 * delta;
+                    particle.position.add(particle.velocity.clone().multiplyScalar(delta));
+                    particle.life -= delta;
+                    
+                    particle.mesh.position.copy(particle.position);
+                    particle.mesh.scale.setScalar(particle.life);
+                    
+                    if (particle.life <= 0) {
+                        this.scene.remove(particle.mesh);
+                        this.particles.splice(i, 1);
+                    }
+                }
+            }
+            
+            updatePickups(delta) {
+                const time = this.clock.elapsedTime;
+                
+                this.pickups.forEach(pickup => {
+                    pickup.mesh.rotation.y += delta * 2;
+                    pickup.mesh.position.y = 0.8 + Math.sin(time * 3 + pickup.bobOffset) * 0.2;
+                });
+            }
+            
+            checkNearbyPickups() {
+                let nearPickup = false;
+                
+                for (const pickup of this.pickups) {
+                    const distance = this.player.position.distanceTo(pickup.mesh.position);
+                    if (distance < 3) {
+                        nearPickup = true;
+                        break;
+                    }
+                }
+                
+                if (nearPickup && !this.waveActive) {
+                    this.showInteractHint('[E] 拾取');
+                } else if (!this.waveActive && !this.waveGap) {
+                    this.showInteractHint('按 F 开始下一波');
+                }
+            }
+            
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                
+                const delta = this.clock.getDelta();
+                this.update(delta);
+                
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+        
+        window.addEventListener('load', () => {
+            new DemonSurvival();
+        });
+    </script>
+</body>
+</html>
